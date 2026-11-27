@@ -17,6 +17,8 @@ import { useRecordCourseActivity } from '../../utils/lastCourse';
 // import { useAllCourses, usePublicCourses } from '../../hooks/useCourses';
 import { answerKey, isLoggedIn, readAllSavedAnswers, syncTopicAnswers } from '../../services/topicTestAnswers';
 import { getLocalizedText } from '../../utils/formatters';
+import { FileTree } from '../../components/FileTree';
+import type { TopicFile } from '../../utils/fileTree';
 
 // El Markdown (react-markdown + remark/rehype) només cal a la pestanya de teoria: es
 // carrega a part perquè les altres pestanyes (programació, tests, fitxers) no el baixin.
@@ -34,8 +36,10 @@ type I18nField = { ca: string; es: string; en: string };
 // };
 
 // Les 4 pestanyes principals (mateix ordre que els índexs de mainTab)
+const THEORY_TAB = 0;
 const CODING_TAB = 1;
 const TESTS_TAB = 2;
+const FILES_TAB = 3;
 const TAB_ITEMS = [
   { icon: BookOpen, labelKey: 'lesson.tab_theory', fallback: 'Teoria' },
   { icon: Code, labelKey: 'lesson.tab_exercises', fallback: 'Programació' },
@@ -44,7 +48,6 @@ const TAB_ITEMS = [
 ];
 
 type TopicNavItem = { id: string; title: string; done?: boolean; percent?: number; current?: boolean };
-type TopicFile = { id: number; name: string };
 
 // function ScopeIcon({ scope }: { scope: ScopeType }) {switch (scope) {case 'public': return <Globe size={16} />; case 'private': return <Lock size={16} />; case 'assigned': return <UserCheck size={16} />;}}
 
@@ -108,7 +111,6 @@ export default function CourseLessons() {
 
   const visibleTabs = TAB_ITEMS.map((_, i) => i).filter((i) =>
     (i !== CODING_TAB || course?.allows_coding !== false) && (i !== TESTS_TAB || course?.allows_tests !== false));
-  const mainTab = visibleTabs.includes(storedTab) ? storedTab : 0;
 
   useEffect(() => {if (courseId) {localStorage.setItem(`mooc_tab_${courseId}`, JSON.stringify(storedTab));}}, [storedTab, courseId]);
 
@@ -309,17 +311,42 @@ export default function CourseLessons() {
   // veu bé en qualsevol navegador). Llista del tema fresca (1 petició) + GET submissions només
   // dels tests ja resposts que no tenim desats.
   const queryClient = useQueryClient();
-  const syncTopicId = mainTab === 2 && course?.content?.length
-    ? ((course.content as any[]).find((l: any) => l.id === selectedTopicId) ?? course.content[0])?.id
+  // Pestanya Programació: es descarrega l'editor de codi (Monaco) en segon pla,
+  // així en obrir un problema l'editor apareix sense esperes.
+  const openTopic: any = course?.content?.length
+    ? ((course.content as any[]).find((l: any) => l.id === selectedTopicId) ?? course.content[0])
     : undefined;
-  // Teoria i Fitxers: detall (teoria + fitxers) només del tema obert, no de tots els temes
-  const detailTopicId: string | undefined = (mainTab === 0 || mainTab === 3) && course?.content?.length
-    ? ((course.content as any[]).find((l: any) => l.id === selectedTopicId) ?? course.content[0])?.id
-    : undefined;
+  // Detall (teoria + fitxers) només del tema obert, no de tots els temes. Es demana sigui quina
+  // sigui la pestanya: diu si les pestanyes Teoria i Fitxers tenen contingut.
+  const detailTopicId: string | undefined = openTopic?.id;
   const topicDetailQuery = useQuery({
     ...topicDetailOptions(course?.id ?? '', detailTopicId ?? '', lang),
     enabled: !!course?.id && !!detailTopicId,
   });
+
+  // Pestanyes sense contingut al tema obert: es mostren bloquejades. Programació i Tests es
+  // compten de l'estructura del curs; Teoria i Fitxers, del detall (mentre es carrega, o si
+  // falla, es deixen actives).
+  const topicDetail = topicDetailQuery.isSuccess ? topicDetailQuery.data : undefined;
+  const tabHasContent = (tab: number): boolean => {
+    if (!openTopic) return true;
+    if (tab === CODING_TAB || tab === TESTS_TAB) {
+      const type = tab === CODING_TAB ? 'coding' : 'test';
+      return (openTopic.subTopics || []).some((sub: any) => sub.type === type);
+    }
+    if (!topicDetail) return true;
+    if (tab === THEORY_TAB) return !!topicDetail.theory;
+    if (tab === FILES_TAB) return topicDetail.files.length > 0;
+    return true;
+  };
+  const enabledTabs = visibleTabs.filter(tabHasContent);
+  // La pestanya triada (es recorda per curs) si el tema la té; si no, la primera que en té.
+  // La preferència no canvia: al proper tema que la tingui s'hi torna.
+  const mainTab = enabledTabs.includes(storedTab) ? storedTab
+    : enabledTabs[0] ?? (visibleTabs.includes(storedTab) ? storedTab : THEORY_TAB);
+
+  useEffect(() => { if (mainTab === CODING_TAB) preloadMonaco(); }, [mainTab]);
+  const syncTopicId = mainTab === TESTS_TAB ? openTopic?.id : undefined;
 
   const downloadFile = async (file: TopicFile) => {
     if (!course?.id) return;
@@ -368,16 +395,16 @@ export default function CourseLessons() {
 
   const isTheoryDone = (lessonId: string) => progress[`${courseId}_theory_${lessonId}`] === true;
   const allLessons: any[] = course.content || [];
-  const tabPos = visibleTabs.indexOf(mainTab);
-  const isFirstTab = tabPos <= 0; const isLastTab = tabPos === visibleTabs.length - 1;
+  const tabPos = enabledTabs.indexOf(mainTab);
+  const isFirstTab = tabPos <= 0; const isLastTab = tabPos < 0 || tabPos === enabledTabs.length - 1;
 
   const handleTabArrow = (dir: -1 | 1) => {
-    const targetPos = Math.min(Math.max(tabPos + dir, 0), visibleTabs.length - 1);
-    const target = visibleTabs[targetPos];
-    if (target === mainTab) return;
+    const targetPos = Math.min(Math.max(tabPos + dir, 0), enabledTabs.length - 1);
+    const target = enabledTabs[targetPos];
+    if (target === undefined || target === mainTab) return;
     setMainTab(target);
     const scroller = tabsListRef.current?.querySelector('.MuiTabs-scroller') as HTMLElement | null;
-    const tab = tabsListRef.current?.querySelectorAll('[role="tab"]')[targetPos] as HTMLElement | undefined;
+    const tab = tabsListRef.current?.querySelectorAll('[role="tab"]')[visibleTabs.indexOf(target)] as HTMLElement | undefined;
     if (scroller && tab) {
       const delta = tab.getBoundingClientRect().left - scroller.getBoundingClientRect().left - (scroller.clientWidth - tab.offsetWidth) / 2;
       if (delta) scroller.scrollBy({ left: delta, behavior: 'smooth' });
@@ -409,11 +436,12 @@ export default function CourseLessons() {
           sx={{ mb: { xs: 4, lg: 8 }, minHeight: 0, borderBottom: '1px solid', borderColor: dividerColor, '& .MuiTabs-list': {justifyContent: { xs: 'flex-start' }},
             '& .MuiTab-root': {textTransform: 'none', fontWeight: 900,fontSize: { xs: '1.2rem', md: '0.95rem', lg: '1.3rem'}, minHeight: { xs: 60, md: 0 }, minWidth: { xs: 50, md: 90 },py: { xs: 2, md: 1.5}, px: { xs: 1.75, md: 7, lg:8},color: mode === 'light' ? '#000' : '#fff',},
             '& .Mui-selected': { color: mode === 'light' ? '#000 !important' : '#fff !important' },
+            '& .MuiTab-root.Mui-disabled': { opacity: 0.3 },
             '& .MuiTabs-indicator': { bgcolor: '#8400ff', height: { xs: 4, md: 3}},
           }}>
           {visibleTabs.map((index) => {
             const { labelKey, fallback } = TAB_ITEMS[index];
-            return <Tab key={labelKey} value={index} label={t(labelKey, fallback)} />;
+            return <Tab key={labelKey} value={index} label={t(labelKey, fallback)} disabled={!enabledTabs.includes(index)} />;
           })}
         </Tabs>
       </Box>
@@ -620,13 +648,13 @@ export default function CourseLessons() {
             {fileError && (
               <Typography role="alert" sx={{ color: 'error.main', fontSize: '0.9rem', pt: 1.5 }}>{fileError}</Typography>
             )}
-            {files.map((file) => renderOverviewRow({
+            <FileTree files={files} renderFile={(file) => renderOverviewRow({
               key: `file-${file.id}`,
               icon: <FileText size={18} />,
               label: file.name,
               onClick: () => { if (downloadingFileId === null) void downloadFile(file); },
               right: downloadingFileId === file.id ? <CircularProgress size={16} /> : <Download size={16} />,
-            }))}
+            })} />
           </Box>
         )}
       </Box>
@@ -723,9 +751,10 @@ export default function CourseLessons() {
         {visibleTabs.map((index) => {
           const { icon: Icon, labelKey, fallback } = TAB_ITEMS[index];
           const active = mainTab === index;
+          const blocked = !enabledTabs.includes(index);
           return (
             <Tooltip key={labelKey} title={t(labelKey, fallback)} placement="left">
-              <Box component="button" type="button" aria-label={t(labelKey, fallback)} onClick={() => handleRailTabClick(index)} sx={{ width: { xs: 36, md: 44 }, height: { xs: 36, md: 44 }, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', borderRadius: '50%', cursor: 'pointer', bgcolor: active ? '#8400ff' : 'transparent', color: active ? '#fff' : 'text.secondary', transition: 'background-color 0.2s, color 0.2s', '&:hover': { bgcolor: active ? '#8400ff' : alpha(theme.palette.primary.main, 0.12) } }}><Icon size={20} /></Box>
+              <Box component="button" type="button" aria-label={t(labelKey, fallback)} disabled={blocked} onClick={() => handleRailTabClick(index)} sx={{ '&:disabled': { opacity: 0.3, cursor: 'default', pointerEvents: 'none' }, width: { xs: 36, md: 44 }, height: { xs: 36, md: 44 }, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', borderRadius: '50%', cursor: 'pointer', bgcolor: active ? '#8400ff' : 'transparent', color: active ? '#fff' : 'text.secondary', transition: 'background-color 0.2s, color 0.2s', '&:hover': { bgcolor: active ? '#8400ff' : alpha(theme.palette.primary.main, 0.12) } }}><Icon size={20} /></Box>
             </Tooltip>
           );
         })}

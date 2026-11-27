@@ -68,6 +68,9 @@ function App() {
           <Route path="/courses/:courseId/exams/:examSlug/:lessonId" element={<LessonPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/dashboards/student" element={<StudentDashboard />} />
+          {/* Iniciar sessió i crear compte: adreces pròpies (la pantalla és la mateixa del tauler sense sessió) */}
+          <Route path="/login" element={<StudentDashboard />} />
+          <Route path="/register" element={<StudentDashboard />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
         <Route path="/teacher" element={<TeacherLayout />}>

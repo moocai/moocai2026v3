@@ -1,5 +1,5 @@
 import {Suspense, useState, useEffect, useMemo, useCallback, type FormEvent} from 'react';
-import {useNavigate, useSearchParams, Link as RouterLink} from 'react-router-dom';
+import {useNavigate, useSearchParams, useLocation, Navigate, Link as RouterLink} from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import {useQueryClient} from '@tanstack/react-query';
 import {Box, Container, Typography, Stack, CircularProgress, Skeleton, Tabs, Tab, IconButton, Button, useMediaQuery, Tooltip, Divider, Menu, MenuItem, ListItemIcon, ListItemText, Grid} from '@mui/material';
@@ -142,6 +142,7 @@ export default function StudentDashboard() {
   const navigate = useNavigate();
   // `?course=<slug>`: el tauler d'un curs concret (l'enllaç "Tauler" del menú des d'un curs)
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const courseParam = searchParams.get('course');
   const { addNotification } = useNotifications();
   const { mode } = useThemeMode();
@@ -155,6 +156,10 @@ export default function StudentDashboard() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
+  // Després d'iniciar sessió, mentre es decideix on anar (el curs o "Els meus cursos"): el tauler
+  // no es mostra ni toca l'adreça. Si ho fes, el seu `?course=` podia arribar després de la
+  // navegació cap al curs i deixar l'usuari al tauler.
+  const [leavingAfterLogin, setLeavingAfterLogin] = useState(false);
   const [courseTabIndex, setCourseTabIndex] = useState(0);
   // L'àmbit es recupera de seguida (sense esperar les llistes): així només es
   // demana la llista de cursos públics si realment és la que es veu.
@@ -335,11 +340,11 @@ const isMdUp = useMediaQuery('(max-height:900px)');
         queryClient.fetchQuery({ queryKey: PUBLIC_COURSES_KEY, queryFn: () => courseService.getPublicCourses() }),
       ].map((p) => p.catch(() => [] as Course[])));
       if (lists.flat().some((c) => c.slug === resolveSlug(slug))) {
-        navigate(`/courses/${slug}`);
+        navigate(`/courses/${slug}`, { replace: true });
         return;
       }
     }
-    navigate('/', { state: { scrollTo: 'courses' } });
+    navigate('/', { replace: true, state: { scrollTo: 'courses' } });
   };
 
   const handleLogin = async (e: FormEvent) => {
@@ -347,6 +352,7 @@ const isMdUp = useMediaQuery('(max-height:900px)');
     setLoginLoading(true);
     try {
       const data = await authService.login(username, password);
+      setLeavingAfterLogin(true);
       const student: Student = {
         id: data?.user?.id != null ? String(data.user.id) : username,
         name: data?.user?.name || username,
@@ -364,6 +370,7 @@ const isMdUp = useMediaQuery('(max-height:900px)');
       window.dispatchEvent(new Event('auth-state-change'));
       await goAfterLogin();
     } catch (err: any) {
+      setLeavingAfterLogin(false);
       setLoginError(true);
       setLoginLoading(false);
       addNotification(t('notifications.incorrect_pin'), 'error');
@@ -412,7 +419,7 @@ const isMdUp = useMediaQuery('(max-height:900px)');
   // L'àmbit inicial es llegeix abans d'entrar, quan encara no se sap qui és l'usuari:
   // si el desat de l'usuari és un altre, primer es canvia d'àmbit.
   useEffect(() => {
-    if (restored || !isLoggedIn) return;
+    if (restored || !isLoggedIn || leavingAfterLogin) return;
     const saved = readLastCourse();
     if (SHOW_COURSE_SWITCHER && saved && savedScope(saved) !== scope) {
       setScope(savedScope(saved));
@@ -425,7 +432,7 @@ const isMdUp = useMediaQuery('(max-height:900px)');
     const idx = slug ? visibleCourses.findIndex((c) => c.slug === slug) : -1;
     if (idx >= 0) setCourseTabIndex(idx);
     setRestored(true);
-  }, [restored, isLoggedIn, scope, visibleCourses, publicQuery.isFetched, assignedQuery.isFetched]);
+  }, [restored, isLoggedIn, leavingAfterLogin, scope, visibleCourses, publicQuery.isFetched, assignedQuery.isFetched]);
 
   // Ja dins del tauler, un altre `?course=` (p. ex. tornar enrere al navegador) canvia de curs
   useEffect(() => {
@@ -437,9 +444,9 @@ const isMdUp = useMediaQuery('(max-height:900px)');
   // I a l'inrevés: l'adreça diu sempre de quin curs és el tauler (també si s'hi ha arribat sense
   // `?course=` i s'ha triat el curs recordat), perquè el menú hi mostri Enquestes, Drive...
   useEffect(() => {
-    if (!restored || !currentSlug || currentSlug === courseParam) return;
+    if (leavingAfterLogin || !restored || !currentSlug || currentSlug === courseParam) return;
     setSearchParams((params) => { params.set('course', currentSlug); return params; }, { replace: true });
-  }, [restored, currentSlug, courseParam, setSearchParams]);
+  }, [leavingAfterLogin, restored, currentSlug, courseParam, setSearchParams]);
 
   const selectedStudentId = selectedStudent?.id;
 
@@ -581,6 +588,13 @@ const isMdUp = useMediaQuery('(max-height:900px)');
     // panell s'omple quan arriba (sense tornar a tapar tota la pàgina).
     (detailQuery.isLoading && !firstDetailShown);
 
+  // Sense sessió el tauler és a /login (i el registre a /register); amb sessió, /login i
+  // /register porten on porta entrar a la web (el curs recent o "Els meus cursos").
+  const hasSession = !!localStorage.getItem('token') && !!localStorage.getItem('currentStudent');
+  const onAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  if (!leavingAfterLogin && !hasSession && !onAuthPage) return <Navigate to="/login" replace />;
+  if (!leavingAfterLogin && hasSession && onAuthPage) return <Navigate to="/" replace />;
+
   if (loading) return <DashboardSkeleton />;
 
   const currentCourse = currentCourseWithDetail;
@@ -641,7 +655,11 @@ const isMdUp = useMediaQuery('(max-height:900px)');
         {mode === 'fancy' && <ParticlesBackground opacityMultiplier={0.4} />}
         <Container maxWidth={false} sx={{ pt: { xs: 2, md: topSpace }, px: { xs: 2, sm: 1.5, md: 8, lg: 8, xl: 10 }, flex: 1, display: 'flex', flexDirection: 'column', overflow: { xs: 'visible', md: 'auto' } }}>
           <Box sx={{ width: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}>
-          {!selectedStudent ? (
+          {leavingAfterLogin ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', py: 10 }}>
+                  <CircularProgress color="primary" />
+                </Box>
+            ) : !selectedStudent ? (
                 <Login
                   username={username}
                   onUsernameChange={setUsername}

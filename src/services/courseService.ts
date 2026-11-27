@@ -4,12 +4,15 @@ import { getLocalizedText } from '../utils/formatters';
 import { apiClient } from './httpClient';
 import { applyServerSolutions } from './topicTestAnswers';
 import { onSessionChange } from './sessionCache';
+import { currentViewArea, type ViewArea } from './viewArea';
 
 /* ------------------------------------------------------------------ */
 /* Servei                                                             */
 /* ------------------------------------------------------------------ */
 
+// Per àrea i curs (`teacher:slug`, `student:slug`): cada àrea rep un contingut diferent (viewArea.ts)
 const fullCourseCache = new Map<string, any>();
+const fullCourseKey = (slug: string, area: ViewArea = currentViewArea()) => `${area}:${slug}`;
 let allCoursesCache: Course[] | null = null;
 let publicCoursesCache: Course[] | null = null;
 
@@ -273,8 +276,9 @@ export const courseService = {
    * L'estat propi de cada problema (`my_solution`) es porta al magatzem de progrés local.
    */
   async getFullCourseDetail(slug: string, forceRefresh = false): Promise<any> {
-    if (!forceRefresh && fullCourseCache.has(slug)) {
-      return fullCourseCache.get(slug);
+    const cacheKey = fullCourseKey(slug);
+    if (!forceRefresh && fullCourseCache.has(cacheKey)) {
+      return fullCourseCache.get(cacheKey);
     }
     try {
       const [courseData, topics, courseProblems] = await Promise.all([
@@ -304,7 +308,7 @@ export const courseService = {
         title: courseData.name,
         content
       };
-      fullCourseCache.set(slug, result);
+      fullCourseCache.set(cacheKey, result);
       return result;
     } catch (err) {
       console.error("Error al carregar el detall del curs:", err);
@@ -336,7 +340,8 @@ export const courseService = {
 
   clearCache(slug?: string) {
     if (slug) {
-      fullCourseCache.delete(slug);
+      fullCourseCache.delete(fullCourseKey(slug, 'teacher'));
+      fullCourseCache.delete(fullCourseKey(slug, 'student'));
     } else {
       fullCourseCache.clear();
       allCoursesCache = null;

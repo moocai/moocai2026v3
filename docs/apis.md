@@ -1,7 +1,7 @@
 # API Reference — MOOC React 2026
 **Última actualització: 6 d'octubre de 2026**
 
-Aquest document recull **totes les APIs REST** que consumeix l'aplicació frontend. El projecte **no té backend propi**; es connecta a una API externa allotjada a `https://algorien.com`.
+Aquest document recull **totes les APIs REST** que consumeix l'aplicació frontend. El backend és el Django d'algorien (`backend/` d'aquest repositori), que en producció serveix l'API i aquesta aplicació des del mateix domini.
 
 > **Aplicat sobre aquesta referència:** `docs/fix1.md` (peticions fallides: stats, leaderboard, avatars, revisió IA, `getChallengeGrades`) i `docs/fix2.md` (client únic `httpClient.ts`, gestió de 401 i revocació del token al sortir). L'estat de cadascun és a la secció final de cada fitxer.
 
@@ -9,10 +9,10 @@ Aquest document recull **totes les APIs REST** que consumeix l'aplicació fronte
 
 ## 0. Convencions generals
 
-- **Base URL:** `https://algorien.com/api/v1` (tots els serveis hi apunten).
+- **Base URL:** `/api/v1`, relativa (tots els serveis hi apunten).
 - **Variable d'entorn:** `import.meta.env.VITE_API_URL || ''`. ⚠️ No hi ha cap fitxer `.env`, així que el valor és sempre `''` i totes les URLs surten **relatives** (`/api/v1/...`).
-- **Proxy dev:** `/api` → `https://algorien.com` (`vite.config.ts`, `changeOrigin: true`).
-- **Redirect prod:** `/api/*` → `https://algorien.com/api/:splat` (`netlify.toml`, 200).
+- **Proxy dev:** `/api` → `VITE_API_PROXY_TARGET`, per defecte `http://localhost:8000` (`vite.config.ts`, `changeOrigin: true`).
+- **Prod:** mateix domini que l'API (Django serveix l'aplicació), sense proxy.
 - **Autenticació:** DRF **TokenAuthentication**. Header `Authorization: Token {token}`. El token es desa a `localStorage.token`.
   - Tot el tràfic HTTP passa per **`src/services/httpClient.ts`**, que exporta dos clients:
     - **`apiClient`** → interceptor de petició que afegeix `Authorization: Token <token>`. Gestió de **401**: si el provoca el **token actual** (caducat), es neteja la sessió local (`token`, `currentStudent`) i es dispara `auth-state-change`; un **401 tard d'un token antic** s'ignora, perquè no pot tancar una sessió més nova. El fan servir `api.ts`, `courseService`, `profileService` i `statsService`.

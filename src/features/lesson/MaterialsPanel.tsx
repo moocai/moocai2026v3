@@ -9,6 +9,7 @@ import { courseService } from '../../services/courseService';
 import { getBaseLanguage, getLocalizedText } from '../../utils/formatters';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { CodeBlock } from '../../components/CodeBlock';
+import { FileTree } from '../../components/FileTree';
 
 type Section = 'theory' | 'files' | 'problems';
 
@@ -121,11 +122,11 @@ function TopicFiles({ courseSlug, topicSlug, lang }: { courseSlug: string; topic
   return (
     <Box>
       {error && <Typography role="alert" sx={{ color: 'error.main', fontSize: '0.8rem', mb: 1 }}>{error}</Typography>}
-      {files.map((file) => {
+      <FileTree size="sm" files={files} renderFile={(file) => {
         const isPdf = /\.pdf$/i.test(file.name);
         return (
           <Box
-            key={file.id} component="button" type="button" onClick={() => { if (busyId === null) void openFile(file); }}
+            component="button" type="button" onClick={() => { if (busyId === null) void openFile(file); }}
             title={isPdf ? t('materials.open_new_tab') : t('materials.download')}
             sx={{
               display: 'flex', alignItems: 'center', gap: 1, width: '100%', px: 1, py: 1, border: 'none', borderBottom: '1px solid',
@@ -138,7 +139,7 @@ function TopicFiles({ courseSlug, topicSlug, lang }: { courseSlug: string; topic
             {busyId === file.id ? <CircularProgress size={14} /> : isPdf ? <ExternalLink size={15} /> : <Download size={15} />}
           </Box>
         );
-      })}
+      }} />
     </Box>
   );
 }

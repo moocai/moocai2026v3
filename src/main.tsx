@@ -12,6 +12,9 @@ import App from './App';
 import { queryClient } from './services/sessionCache';
 import './services/language';
 import './index.css';
+import { installStaleChunkReload } from './utils/reloadOnStaleChunk';
+
+installStaleChunkReload();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import crypto from 'crypto'
 import fs from 'fs'
+import http from 'http'
 import https from 'https'
 import net from 'net'
 import path from 'path'
@@ -10,14 +11,19 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// === Proxy de l'API en desenvolupament (/api → algorien.com) ===
+// === Proxy de l'API en desenvolupament (/api → backend) ===
+// Per defecte, el backend local (`python manage.py runserver` a backend/, port 8000). Per
+// treballar contra un altre servidor: VITE_API_PROXY_TARGET=https://algorien.com npm run dev
+const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8000';
 // Node prova les adreces del servidor (IPv6 i IPv4) amb només 250 ms per intent ("happy
 // eyeballs"): amb una xarxa una mica lenta totes caduquen i la petició falla amb
 // `AggregateError [ETIMEDOUT]` encara que el servidor estigui bé. Es dona més marge a cada
 // intent i les connexions es reutilitzen (keep-alive) en lloc d'obrir-ne una de nova
 // (TCP + TLS) per a cada petició, de manera que es connecta molt menys sovint.
 net.setDefaultAutoSelectFamilyAttemptTimeout?.(2000);
-const apiProxyAgent = new https.Agent({ keepAlive: true, maxSockets: 16 });
+const apiProxyAgent = API_PROXY_TARGET.startsWith('https:')
+  ? new https.Agent({ keepAlive: true, maxSockets: 16 })
+  : new http.Agent({ keepAlive: true, maxSockets: 16 });
 
 // === Pyodide (Python real al navegador, per al botó "Executar") ===
 // Els fitxers de Pyodide es serveixen des de la mateixa aplicació (sense CDN) a
@@ -173,7 +179,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'https://algorien.com',
+        target: API_PROXY_TARGET,
         changeOrigin: true,
         agent: apiProxyAgent,
       }

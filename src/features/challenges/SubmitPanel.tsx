@@ -78,7 +78,7 @@ export function SubmitPanel({ courseSlug, challenge, isLoggedIn, isStaff }: Prop
     return (
       <Stack spacing={1.5} sx={{ alignItems: 'center', textAlign: 'center', py: 1 }}>
         <Typography color="text.secondary">{t('challenges.login_to_submit')}</Typography>
-        <Button component={RouterLink} to="/dashboards/student" variant="contained" sx={{ fontWeight: 700 }}>
+        <Button component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 700 }}>
           {t('auth.access')}
         </Button>
       </Stack>

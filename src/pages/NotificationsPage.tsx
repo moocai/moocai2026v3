@@ -68,7 +68,7 @@ export default function NotificationsPage() {
   }, [hash, visible.length]);
 
   // Sense sessió no hi ha avisos: a la pantalla d'accés
-  if (!isLoggedIn) return <Navigate to="/dashboards/student" replace />;
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
 
   const setFilter = (slug: string | null) => {
     const next = new URLSearchParams(searchParams);

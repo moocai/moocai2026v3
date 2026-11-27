@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { courseService, mapProblem } from '../services/courseService';
 import { localCourseService } from '../services/localCourseService';
+import type { TopicFile } from '../utils/fileTree';
 import { retryQuery } from '../services/httpClient';
 
 interface SubTopic {
@@ -78,7 +79,7 @@ export const topicDetailQuery = (courseSlug: string, topicSlug: string, lang: st
   queryKey: ['topic-detail', courseSlug, topicSlug, lang] as const,
   queryFn: () => courseService.getTopicBySlug(courseSlug, topicSlug).then((d: any) => ({
     theory: (d?.theory_md || '') as string,
-    files: (Array.isArray(d?.files) ? d.files : []) as { id: number; name: string; hidden?: boolean }[],
+    files: (Array.isArray(d?.files) ? d.files : []) as TopicFile[],
   })),
   staleTime: 30 * 60 * 1000,
 });

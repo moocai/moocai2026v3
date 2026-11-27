@@ -159,7 +159,7 @@ export default function ChallengePage() {
                       ? <Typography color="text.secondary">{isLoggedIn ? t('challenges.board_members_only') : t('challenges.login_to_see_board')}</Typography>
                       : <Typography color="error">{t('challenges.board_error')}</Typography>
                   ) : (
-                    <Leaderboard courseSlug={slug} boards={boards.data} myId={myId} closed={!challenge.current} />
+                    <Leaderboard courseSlug={slug} boards={boards.data} metric={challenge.metric} myId={myId} closed={!challenge.current} />
                   )}
                 </Box>
               </Box>

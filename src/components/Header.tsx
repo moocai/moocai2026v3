@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link as RouterLink, useNavigate, useLocation } from 'react-router-dom';
 import { Menu as MenuIcon, Close as CloseIcon, Logout as LogoutIcon, KeyboardArrowDown as KeyboardArrowDownIcon } from '@mui/icons-material';
 import SchoolIcon from '@mui/icons-material/School';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
 import { AppBar, Toolbar, Box, Typography, Button, IconButton, Stack, Divider, alpha, Menu, MenuItem } from '@mui/material';
 import { authService } from '../services/authService';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,7 @@ import { headerHeightFor, isCodingRoute } from '../layouts/headerHeight';
 import { usePoints } from '../utils/pointsSync';
 import { useAllCourses } from '../hooks/useCourses';
 import { isCourseProfessor, teacherViewPath } from '../utils/courseRole';
+import { recentCourse } from '../utils/lastCourse';
 const logo = '/img/logo.webp';
 const logoSet = '/img/logo.webp';
 
@@ -83,8 +85,20 @@ export function Header() {
   // "Drive": fitxers generals del curs (els de cada tema són a la pestanya Fitxers del curs)
   const driveTarget = courseInPath ? `/courses/${courseInPath}/drive` : null;
   // "Reptes" (de ML): només als cursos que en tenen
-  const courses = useAllCourses(isLoggedIn && !!courseInPath);
+  // Curs per a "tornar al curs": el de l'adreça; fora d'un curs (perfil, avisos...), l'últim
+  // on s'ha fet alguna cosa, si encara hi té accés.
+  const recentSlug = isLoggedIn && !courseInPath ? recentCourse() : null;
+  const courses = useAllCourses(isLoggedIn && (!!courseInPath || !!recentSlug));
   const currentCourse = courseInPath ? courses.data?.find((c) => c.slug === decodeURIComponent(courseInPath)) : undefined;
+  const recentCourseData = recentSlug ? courses.data?.find((c) => c.slug === recentSlug) : undefined;
+  const backCourseSlug = courseInPath ?? (recentCourseData ? encodeURIComponent(recentSlug!) : undefined);
+  const backCourseTitle = (currentCourse ?? recentCourseData)?.title;
+  const courseTarget = backCourseSlug ? `/courses/${backCourseSlug}` : null;
+  // Botó "anar al curs", sempre a la vista (no cal obrir el menú). A la pàgina del curs no surt.
+  const showCourseButton = isLoggedIn && !!courseTarget
+    && decodeURIComponent(location.pathname.replace(/\/$/, '')) !== decodeURIComponent(courseTarget);
+  const courseLabel = backCourseTitle ?? t('nav.course');
+  const goToCourse = () => { if (courseTarget) { setMobileOpen(false); navigate(courseTarget); } };
   const courseAllowsChallenges = currentCourse?.allowsChallenges === true;
   const challengesTarget = courseAllowsChallenges ? `/courses/${courseInPath}/challenges` : null;
   // "Exàmens": només si l'alumnat del curs en té algun
@@ -122,7 +136,8 @@ export function Header() {
 
   // Botons de navegació que formen el toggle (només surten si estan disponibles)
   const navItems: { key: string; label: string; onClick: () => void }[] = [
-    { key: 'courses', label: t('footer.courses'), onClick: scrollToCourses },
+    // Sense sessió no hi ha menú: la pàgina d'inici ja mostra els cursos
+    ...(isLoggedIn ? [{ key: 'courses', label: t('dashboard.my_courses'), onClick: scrollToCourses }] : []),
     ...(isLoggedIn && dashboardTarget ? [{ key: 'dashboard', label: t('dashboard.title'), onClick: () => navigate(dashboardTarget) }] : []),
     ...(isLoggedIn && surveysTarget ? [{ key: 'surveys', label: t('surveys.title'), onClick: () => navigate(surveysTarget) }] : []),
     ...(isLoggedIn && driveTarget ? [{ key: 'drive', label: t('drive.title'), onClick: () => navigate(driveTarget) }] : []),
@@ -192,15 +207,29 @@ export function Header() {
           
           {/* LOGO */}
         <Box component={RouterLink} to="/" state={{ fromNav: true }} sx={{ display: 'flex', flexDirection: { xs: 'row', md: 'row' }, alignItems: 'center', gap: { xs: 0.5, md: 1.5 }, textDecoration: 'none' }}>
-            <Box component="img" src={logo} srcSet={logoSet} alt="Rocket" width={115} height={50} fetchPriority="high" decoding="async" sx={{ height: { xs: compact ? 17 : 22, md: compact ? 28 : 44 }, width: 'auto', transform: { xs: 'rotate(-90deg)', md: 'none' }, transition: 'transform 0.5s' }} />
+            <Box component="img" src={logo} srcSet={logoSet} alt="Rocket" width={115} height={50} fetchPriority="high" decoding="async" sx={{ height: { xs: compact ? 17 : 22, md: compact ? 28 : 50 }, width: 'auto', transform: { xs: 'rotate(-90deg)', md: 'none' }, transition: 'transform 0.5s' }} />
             <Stack direction="row" sx={{ alignItems: 'baseline' }}>
-              <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'text.primary', ...(compact && { fontSize: '1.15rem' })}}>MOOC</Typography>
-              <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'primary.main', ml:0.5, ...(compact && { fontSize: '1.15rem' })}}>2026</Typography>
+              <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'text.primary', ...(compact && { fontSize: '1.15rem' })}}>Algorien</Typography>
             </Stack>
           </Box>
 
           {/* DESKTOP NAV */}
           <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: compact ? 2 : 3, mr: compact ? 0 : -5}}>
+            {showCourseButton && (
+              <Button
+                onClick={goToCourse}
+                startIcon={<MenuBookIcon />}
+                title={t('course.go_to_course')}
+                sx={{ ...commonButtonStyle, px: 1.5, maxWidth: 260 }}
+              >
+                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{courseLabel}</Box>
+              </Button>
+            )}
+            {/* Una sola opció: botó directe (un desplegable d'un sol element no té sentit) */}
+            {navItems.length === 1 && (
+              <Button onClick={navItems[0].onClick} sx={{ ...commonButtonStyle, px: 1.5 }}>{navItems[0].label}</Button>
+            )}
+            {navItems.length > 1 && (<>
             <Button
               onClick={(e) => setNavAnchor(navAnchor ? null : e.currentTarget)}
               endIcon={
@@ -231,9 +260,10 @@ export function Header() {
                 </MenuItem>
               ))}
             </Menu>
+            </>)}
 
             {!isLoggedIn && (
-              <Button onClick={() => navigate('/dashboards/student')} sx={commonButtonStyle}>{t('auth.access')}</Button>
+              <Button onClick={() => navigate('/login')} sx={commonButtonStyle}>{t('auth.access')}</Button>
             )}
 
             <ThemeToggleButton />
@@ -258,6 +288,11 @@ export function Header() {
           {/* MOBILE CONTROLS */}
           <Stack direction="row" spacing={1} sx={{ display: { md: 'none' }, alignItems: 'center' }}>
             <ThemeToggleButton />
+            {showCourseButton && (
+              <IconButton onClick={goToCourse} aria-label={`${t('course.go_to_course')}: ${courseLabel}`} title={courseLabel} sx={{ color: 'primary.main' }}>
+                <MenuBookIcon />
+              </IconButton>
+            )}
             {isLoggedIn && <NotificationBell />}
             {canSwitchToTeacher && <TeacherViewButton onClick={goToTeacherView} />}
             {/* Si vols que l'avatar també surti a mòbil abans d'obrir el menú */}
@@ -313,7 +348,7 @@ export function Header() {
               {/* 2. Accedir */}
               {!isLoggedIn && (
                 <>
-                  <Button fullWidth onClick={() => { navigate('/dashboards/student'); setMobileOpen(false); }} sx={{ ...commonButtonStyle, py: 2, fontSize: '1.1rem' }}>{t('auth.access').toUpperCase()}</Button>
+                  <Button fullWidth onClick={() => { navigate('/login'); setMobileOpen(false); }} sx={{ ...commonButtonStyle, py: 2, fontSize: '1.1rem' }}>{t('auth.access').toUpperCase()}</Button>
                   <Divider sx={{ width: '100%', opacity: 0.1 }} />
                 </>
               )}

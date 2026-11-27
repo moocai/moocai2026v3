@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -10,6 +10,8 @@ import { Footer } from '../components/Footer';
 import { CourseCard } from '../components/CourseCard';
 import { useAllCourses, usePublicCourses, ALL_COURSES_KEY, PUBLIC_COURSES_KEY } from '../hooks/useCourses';
 import { Course } from '../types';
+import { recentCourse } from '../utils/lastCourse';
+import { resolveSlug } from '../hooks/useCourse';
 
 const flipVariants = {
   hidden: { rotateY: -90 },
@@ -79,13 +81,6 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem('currentStudent');
-    // CORRECCIÓ: Permetem la navegació si ve de qualsevol estat vàlid (fromNav o scrollTo)
-    if (saved && !location.state?.fromNav && !location.state?.scrollTo) {
-      navigate('/dashboards/student', { replace: true });
-      return;
-    }
-
     // Si veníem amb la intenció de fer scroll cap a "courses", ho executem ara
     if (location.state?.scrollTo === 'courses') {
       setTimeout(() => {
@@ -119,6 +114,22 @@ export default function Home() {
       window.removeEventListener('storage', handleAuthChange);
     };
   }, [location, navigate, queryClient]);
+
+  // Entrada a la web amb sessió (no des del menú): com en iniciar sessió, a l'últim curs on
+  // s'ha fet alguna cosa (si fa poc i encara hi té accés); si no, a "Els meus cursos".
+  // El tauler només s'obre des del menú.
+  const isLanding = isLoggedIn && !location.state?.fromNav && !location.state?.scrollTo;
+  const landingHandled = useRef(false);
+  useEffect(() => {
+    if (!isLanding || loading || landingHandled.current) return;
+    landingHandled.current = true;
+    const slug = recentCourse();
+    if (slug && [...myCourses, ...publicCourses].some((c) => c.slug === resolveSlug(slug))) {
+      navigate(`/courses/${slug}`, { replace: true });
+      return;
+    }
+    setTimeout(() => document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }), 100);
+  }, [isLanding, loading, myCourses, publicCourses, navigate]);
 
   const features = [
     {icon: '⚡', title: t('home.features.code_title'), desc: t('home.features.code_desc') },

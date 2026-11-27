@@ -2,6 +2,7 @@ import {Typography, Card, TextField, Button, Stack, CircularProgress, useTheme, 
 import {Lock, User, Mail, UserRound, Camera, ArrowLeft, Upload, Check} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {type ChangeEvent, type FormEvent, useEffect, useState} from 'react';
+import {useLocation, useNavigate} from 'react-router-dom';
 import {type Organization, extractRegisterErrors, loadRegistrationData, registerUser} from '../../services/register';
 import {authService} from '../../services/authService';
 
@@ -26,7 +27,17 @@ export function Login({
 }: LoginProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [view, setView] = useState<'login' | 'register' | 'forgot'>('login');
+  // Iniciar sessió i crear compte tenen adreça pròpia (/login, /register); "he oblidat la
+  // contrasenya" és una vista dins de /login.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const view: 'login' | 'register' | 'forgot' = location.pathname === '/register' ? 'register' : forgotOpen ? 'forgot' : 'login';
+  const setView = (next: 'login' | 'register' | 'forgot') => {
+    setForgotOpen(next === 'forgot');
+    const path = next === 'register' ? '/register' : '/login';
+    if (location.pathname !== path) navigate(path);
+  };
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
@@ -38,6 +49,7 @@ export function Login({
   const [org, setOrg] = useState('');
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [defaultAvatar, setDefaultAvatar] = useState('');
+  const [defaultAvatarUrl, setDefaultAvatarUrl] = useState<string | null>(null);
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
   const [avatar, setAvatar] = useState<File | null>(null);
@@ -58,6 +70,7 @@ export function Login({
         setRegistrationLoaded(true);
         setOrgs(data.organizations ?? []);
         setDefaultAvatar(data.default_avatar ?? '');
+        setDefaultAvatarUrl(data.default_avatar_url ?? null);
         if (data.default_organization_id) {
           setOrg(String(data.default_organization_id));
         }
@@ -330,8 +343,9 @@ export function Login({
             <Grid container spacing={2}>
               <Grid size={{ xs: 12 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Avatar src={avatarPreview ?? undefined} sx={{ width: 64, height: 64, border: '2px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
-                    {!avatarPreview && <Camera size={24} />}
+                  {/* L'avatar triat; si no se'n tria cap, el per defecte que es desarà (el mateix que s'envia) */}
+                  <Avatar src={avatarPreview ?? defaultAvatarUrl ?? undefined} sx={{ width: 64, height: 64, border: '2px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
+                    <Camera size={24} />
                   </Avatar>
                   <Stack spacing={0.5}>
                     <Button
@@ -344,7 +358,7 @@ export function Login({
                       <input type="file" hidden accept="image/*" onChange={handleAvatarChange} />
                     </Button>
                     <Typography variant="caption" color="text.secondary">
-                      {avatar ? avatar.name : t('auth.avatar_hint')}
+                      {avatar ? avatar.name : defaultAvatarUrl ? t('auth.avatar_default_hint') : t('auth.avatar_hint')}
                     </Typography>
                   </Stack>
                 </Box>

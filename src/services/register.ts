@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { apiErrorMessages, publicClient } from './httpClient';
 import { clearPrivateLocalData } from './testAnswerStorage';
 import { applyAccountLanguage } from './language';
@@ -16,6 +17,8 @@ export interface RegistrationInfo {
   organizations: Organization[];
   default_organization_id?: number | null;
   default_avatar?: string | null;
+  /** Imatge de l'avatar per defecte proposat, per mostrar-la al formulari */
+  default_avatar_url?: string | null;
 }
 
 export interface RegisterPayload {
@@ -71,6 +74,10 @@ export async function registerUser(payload: RegisterPayload) {
 }
 
 export function extractRegisterErrors(error: unknown): string {
+  // Només els missatges pensats per a l'usuari: errors del formulari (400) i massa intents
+  // (429). La resta (403, 500, xarxa...) no li diuen res: missatge genèric.
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  if (status !== 400 && status !== 429) return i18n.t('auth.register_error');
   const messages = apiErrorMessages(error);
   if (messages.length > 0) return messages.join('. ');
   return i18n.t('auth.register_error');

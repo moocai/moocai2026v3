@@ -32,8 +32,7 @@ export function Footer() {
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'center', md: 'flex-start' }, gap: 2, mb: 3 }}>
                   <Box component="img" src={logo} srcSet={logoSet} alt="RocketFooter" width={438} height={190} sx={{ height: { xs: 22, md: 50 }, width: 'auto', transform: { xs: 'rotate(-90deg)', md: 'none' }, transition: 'transform 0.5s', filter: 'drop-shadow(0 0 12px ' + theme.palette.primary.main + '80)' }} />
                   <Box sx={{ display: 'flex', alignItems: 'baseline' }}>
-                    <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'text.primary', letterSpacing: '-1px', fontSize: { xs: '1.4rem', md: '1.75rem' } }}>MOOC</Typography>
-                    <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'primary.main', letterSpacing: '-1px', fontSize: { xs: '1.4rem', md: '1.75rem' }, ml: 0.5 }}>2026</Typography>
+                    <Typography variant="h5" component="span" sx={{ fontWeight: 900, color: 'text.primary', letterSpacing: '-1px', fontSize: { xs: '1.4rem', md: '1.75rem' } }}>Algorien</Typography>
                   </Box>
                 </Box>
               </RouterLink>
@@ -44,30 +43,11 @@ export function Footer() {
             <Grid size={{ xs: 6, md: 2 }} sx={{ textAlign: { xs: 'center', md: 'center' }}}>
               <Typography variant="subtitle2" component="p" sx={{ color: 'text.primary', fontWeight: 800, mb: 3,mt:1, textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.7rem'}}>{t('footer.explore')}</Typography>
               <Box component="ul" sx={{ p: 0, m: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 1.5}}>
-                <li><FooterLink to="/dashboards/student">{t('footer.access', 'Accedir')}</FooterLink></li>
+                <li><FooterLink to="/login">{t('footer.access', 'Accedir')}</FooterLink></li>
               </Box>
             </Grid>
 
 
-            {/* Links Comunitat */}
-            <Grid size={{ xs: 6, md: 2 }} sx={{ textAlign: { xs: 'center', md: 'center' } }}>
-              <Typography variant="subtitle2" component="p" sx={{ color: 'text.primary', fontWeight: 800, mb: 3,mt:1, textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.7rem' }}>{t('footer.community')}</Typography>
-              <Box component="ul" sx={{ p: 0, m: 0, listStyle: 'none', display: 'flex', flexDirection: 'column'}}>
-                <li><FooterLink to='#'>{t('footer.telegram')}</FooterLink></li>
-              </Box>
-            </Grid>
-
-            {/* Social Connect */}
-            <Grid size={{ xs: 12, md: 2 }} sx={{ textAlign: { xs: 'center', md: 'center' } }}>
-              <Typography variant="subtitle2" component="p" sx={{ color: 'text.primary', fontWeight: 800, mb: 3,mt:1, textTransform: 'uppercase', letterSpacing: '2px', fontSize: '0.7rem' }}>{t('footer.connect')}</Typography>
-              <Box sx={{ display: 'flex', gap: 2, justifyContent: { xs: 'center', md: 'center' } }}>
-                {['TL'].map((social) => (
-                  <Box key={social} component="a" href="#" sx={{ width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 }, borderRadius: '12px', border: '1px solid', borderColor: theme.palette.mode === 'dark' ? 'white' : 'black', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.primary', textDecoration: 'none', fontSize: '0.8rem', fontWeight: 800, transition: '0.4s', '&:hover': { borderColor: 'primary.main', color: 'primary.main', transform: 'translateY(-5px)' } }}>
-                    {social}
-                  </Box>
-                ))}
-              </Box>
-            </Grid>
           </Grid>
 
           {/* Bottom Bar */}

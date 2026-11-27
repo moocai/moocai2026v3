@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { clearPrivateLocalData } from './testAnswerStorage';
 import { resetSessionCaches } from './sessionCache';
 import { currentLanguage } from '../i18n';
+import { VIEW_AS_HEADER, currentViewArea } from './viewArea';
 
 // @ts-ignore - Vite replaces import.meta.env statically at build time
 const API_BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api/v1`;
@@ -46,7 +47,11 @@ for (const client of [apiClient, publicClient]) {
 
 apiClient.interceptors.request.use((config) => {
   const token = currentToken();
-  if (token) config.headers.Authorization = `Token ${token}`;
+  if (token) {
+    config.headers.Authorization = `Token ${token}`;
+    // Des de l'àrea d'alumne, el servidor respon com a alumne (vegeu viewArea.ts)
+    if (currentViewArea() === 'student') config.headers[VIEW_AS_HEADER] = 'student';
+  }
   return config;
 });
 

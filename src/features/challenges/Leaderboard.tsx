@@ -4,8 +4,8 @@ import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography, alpha, useThem
 import { Crown, Trophy } from 'lucide-react';
 import { ProtectedAvatar } from '../../components/ProtectedAvatar';
 import { userAvatarUrl } from '../../utils/avatarCache';
-import type { BoardName, LeaderboardEntry, Leaderboards } from '../../services/challengeService';
-import { MEDALS, formatScore } from './shared';
+import type { BoardName, ChallengeMetric, LeaderboardEntry, Leaderboards } from '../../services/challengeService';
+import { MEDALS, METRIC_LABELS, formatScore } from './shared';
 
 const BOARD_ORDER: BoardName[] = ['public', 'private', 'final'];
 
@@ -17,6 +17,8 @@ export function defaultBoard(boards: Leaderboards): BoardName {
 interface Props {
   courseSlug: string;
   boards: Leaderboards;
+  /** Mètrica amb què es puntua (es mostra a sobre de les puntuacions) */
+  metric: ChallengeMetric;
   myId: string | null;
   /** El repte ja no accepta entregues */
   closed: boolean;
@@ -27,7 +29,7 @@ interface Props {
  * a sota, la resta; la pública i la privada són una llista. L'alumnat només rep el top 5 i la
  * seva posició: si queda més avall, se separa amb "⋯".
  */
-export function Leaderboard({ courseSlug, boards, myId, closed }: Props) {
+export function Leaderboard({ courseSlug, boards, metric, myId, closed }: Props) {
   const { t, i18n } = useTranslation();
   const available = BOARD_ORDER.filter((b) => boards[b]);
   const [board, setBoard] = useState<BoardName>(() => defaultBoard(boards));
@@ -36,6 +38,7 @@ export function Leaderboard({ courseSlug, boards, myId, closed }: Props) {
 
   const podium = current === 'final' ? entries.filter((e) => e.pos <= 3).slice(0, 3) : [];
   const rest = entries.filter((e) => !podium.includes(e));
+  const metricLabel = METRIC_LABELS[metric] ?? metric;
 
   return (
     <Box>
@@ -73,20 +76,26 @@ export function Leaderboard({ courseSlug, boards, myId, closed }: Props) {
         </Box>
       ) : (
         <>
-          <Podium courseSlug={courseSlug} entries={podium} myId={myId} language={i18n.language} />
+          <Podium courseSlug={courseSlug} entries={podium} metricLabel={metricLabel} myId={myId} language={i18n.language} />
           {rest.length > 0 && (
             <Box component="ol" sx={{ listStyle: 'none', m: 0, mt: podium.length ? 2 : 0, p: 0, border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+              {/* Capçalera de columnes: la mètrica queda just a sobre de les puntuacions */}
+              <Stack component="li" direction="row" spacing={1.5} sx={{ alignItems: 'center', px: 2, py: 0.75, bgcolor: 'action.hover' }}>
+                <Typography variant="caption" sx={{ width: 32, fontWeight: 800, color: 'text.secondary' }}>#</Typography>
+                <Typography variant="caption" sx={{ flex: 1, fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('challenges.board_user')}</Typography>
+                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>{metricLabel}</Typography>
+              </Stack>
               {rest.map((entry, i) => {
                 const prev = i === 0 ? podium[podium.length - 1] : rest[i - 1];
                 const gap = prev ? entry.pos > prev.pos + 1 : entry.pos > 1;
                 return (
                   <Fragment key={`${entry.user_id}-${entry.pos}`}>
                     {gap && (
-                      <Box component="li" aria-hidden sx={{ textAlign: 'center', py: 0.5, color: 'text.disabled', fontWeight: 900, letterSpacing: 4, borderTop: i === 0 ? 0 : '1px solid', borderColor: 'divider' }}>
+                      <Box component="li" aria-hidden sx={{ textAlign: 'center', py: 0.5, color: 'text.disabled', fontWeight: 900, letterSpacing: 4, borderTop: '1px solid', borderColor: 'divider' }}>
                         ⋯
                       </Box>
                     )}
-                    <Row courseSlug={courseSlug} entry={entry} isMe={entry.user_id === myId} first={i === 0 && !gap} language={i18n.language} />
+                    <Row courseSlug={courseSlug} entry={entry} isMe={entry.user_id === myId} language={i18n.language} />
                   </Fragment>
                 );
               })}
@@ -98,7 +107,7 @@ export function Leaderboard({ courseSlug, boards, myId, closed }: Props) {
   );
 }
 
-function Row({ courseSlug, entry, isMe, first, language }: { courseSlug: string; entry: LeaderboardEntry; isMe: boolean; first: boolean; language: string }) {
+function Row({ courseSlug, entry, isMe, language }: { courseSlug: string; entry: LeaderboardEntry; isMe: boolean; language: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
@@ -109,7 +118,7 @@ function Row({ courseSlug, entry, isMe, first, language }: { courseSlug: string;
       aria-current={isMe ? 'true' : undefined}
       sx={{
         alignItems: 'center', px: 2, py: 1.1,
-        borderTop: first ? 0 : '1px solid', borderColor: 'divider',
+        borderTop: '1px solid', borderColor: 'divider',
         bgcolor: isMe ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
         boxShadow: isMe ? `inset 3px 0 0 ${theme.palette.primary.main}` : 'none',
       }}
@@ -125,7 +134,7 @@ function Row({ courseSlug, entry, isMe, first, language }: { courseSlug: string;
 }
 
 /** Els tres primers: el 1r al centre i més alt, el 2n a l'esquerra i el 3r a la dreta. */
-function Podium({ courseSlug, entries, myId, language }: { courseSlug: string; entries: LeaderboardEntry[]; myId: string | null; language: string }) {
+function Podium({ courseSlug, entries, metricLabel, myId, language }: { courseSlug: string; entries: LeaderboardEntry[]; metricLabel: string; myId: string | null; language: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   if (entries.length === 0) return null;
@@ -158,6 +167,7 @@ function Podium({ courseSlug, entries, myId, language }: { courseSlug: string; e
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mb: 1 }}>
               {formatScore(entry.score, language)}
+              <Box component="span" sx={{ ml: 0.5, fontSize: '0.7rem', fontWeight: 800, color: 'text.disabled' }}>{metricLabel}</Box>
             </Typography>
             <Box sx={{
               width: '100%', height: heights[slot], borderRadius: '12px 12px 4px 4px',

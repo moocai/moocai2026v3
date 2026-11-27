@@ -107,10 +107,9 @@ export default function Hero() {
       ? [{ label: t('hero.stats.students'), value: studentCount ?? '—', delay: 0 }]
       : []),
     { label: t('hero.stats.courses'), value: courseCount, delay: 0 },
-    { label: t('hero.stats.support'), value: '24/7', delay: 0.2 },
   ];
 
-  const techStack: string[] = ['React', 'Python', 'SpringBoot', isMobile ? 'ML' : 'Machine Learning'];
+  const techStack: string[] = ['Python', isMobile ? 'ML' : 'Machine Learning'];
 
   return (
     <Box component="section" sx={{ position: 'relative', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1, overflow: 'hidden', bgcolor: 'background.default', px: 2 }}>
@@ -122,7 +121,7 @@ export default function Hero() {
 
           <Box component={motion.div} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }}>
             <Typography variant="h1" sx={{ fontSize: { xs: '1.8rem', sm: '3rem', md: '4rem' }, fontWeight: 900, color: 'text.primary', mt: { xs: -8, md: -15 }, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-              <Box sx={{ flex: 1, textAlign: 'center' }}>Mooc</Box>
+              <Box sx={{ flex: 1, textAlign: 'center' }}>Algorien</Box>
               <Box sx={{ flex: 1, textAlign: 'center', display: 'block' }}>
                 <Typewriter words={techStack} />
               </Box>

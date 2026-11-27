@@ -10,7 +10,7 @@
 - **Alumne**: navega cursos, llegeix teoria, resol reptes de programació i tests en un editor **Monaco** integrat (amb render en viu de React), segueix el seu progrés i consulta un rànquing.
 - **Professor**: disposa d'un layout propi (`/teacher`) amb tauler, editor d'exercicis, llistat d'exercicis i tests, generador de cursos locals, invitacions i classificació.
 
-La persistència del progrés és **local (`localStorage`)**; el contingut ve d'una API externa allotjada a `https://algorien.com` (no hi ha backend propi al repositori). Hi ha **dos fluxos d'autenticació en paral·lel** que cal no confondre (vegeu §8 i §15).
+La persistència del progrés és **local (`localStorage`)**; el contingut ve de l'API del backend Django d'algorien (`backend/` d'aquest mateix repositori), que també serveix aquesta aplicació en producció. Hi ha **dos fluxos d'autenticació en paral·lel** que cal no confondre (vegeu §8 i §15).
 
 ---
 
@@ -55,9 +55,8 @@ Versions reals de `package.json`:
 moocai2026/
 ├── index.html                        # lang="es", carrega /src/main.tsx
 ├── package.json                      # scripts: dev / build (tsc -b && vite build) / preview
-├── vite.config.ts                    # alias @→./src, proxy /api→algorien.com, port 5173, polling
+├── vite.config.ts                    # alias @→./src, proxy /api→backend local (VITE_API_PROXY_TARGET), port 5173, polling
 ├── tsconfig.json                     # strict + noUnusedLocals + noUnusedParameters, jsx react-jsx
-├── netlify.toml                      # build→dist, redirect /api/*→algorien.com, SPA fallback
 │
 ├── docs/                             # Aquest directori (project, apis, canvis, monaco, react19, ReactQuery, spring3, fix1, fix2)
 │
@@ -445,7 +444,7 @@ npm run preview
 | Opció | Valor |
 |-------|-------|
 | Alias | `@` → `./src` |
-| Proxy | `/api` → `https://algorien.com` (changeOrigin) |
+| Proxy | `/api` → `VITE_API_PROXY_TARGET` (per defecte `http://localhost:8000`, changeOrigin) |
 | Port | `5173`, `watch.usePolling: true` |
 | Build | `sourcemap: true`, `reportCompressedSize: true`, `cssCodeSplit: true` |
 | optimizeDeps.include | `@mui/material`, `@mui/material/styles`, `@emotion/react`, `@emotion/styled`, `framer-motion` |
@@ -453,18 +452,18 @@ npm run preview
 ### TypeScript (`tsconfig.json`)
 `target ES2020`, `module ESNext`, `moduleResolution: bundler`, `strict`, **`noUnusedLocals`**, **`noUnusedParameters`**, `noFallthroughCasesInSwitch`, `jsx: react-jsx`, `noEmit`, `paths { "@/*": ["./src/*"] }`, `types: ["node"]`, `include: ["src"]`.
 
-### Desplegament (`netlify.toml`)
-`command: npm run build` → `publish: dist`, `NODE_OPTIONS=--max_old_space_size=4096`; redirect `/api/*` → `https://algorien.com/api/:splat` (200) i fallback SPA `/*` → `/index.html`.
+### Desplegament
+El `Dockerfile` de l'arrel del repositori fa `npm run build` i copia `dist/` al backend (`backend/react_build/`). Django el serveix a tots els dominis excepte els que comencen per `old.` (p. ex. `old.algorien.com`, que manté el frontend de Django): WhiteNoise serveix els fitxers (`/assets/`, `/pyodide/`...) i qualsevol altra ruta que no sigui `/api/` o `/admin/` retorna `index.html` (fallback SPA). Vegeu `docs/production.md` a l'arrel.
 
 ### Variables d'entorn
-⚠️ **No hi ha cap fitxer `.env`** al repositori. Per tant `import.meta.env.VITE_API_URL` és sempre `undefined` → `|| ''` → totes les URLs de servei són **relatives** (`/api/v1/...`), que en dev passen pel proxy de Vite i en producció pel redirect de Netlify.
+⚠️ **No hi ha cap fitxer `.env`** al repositori. Per tant `import.meta.env.VITE_API_URL` és sempre `undefined` → `|| ''` → totes les URLs de servei són **relatives** (`/api/v1/...`), que en dev passen pel proxy de Vite i en producció són del mateix domini que l'API.
 
 ---
 
 ## 15. Flux de Dades
 
 ### Fonts
-1. **API REST** `https://algorien.com/api/v1` (via proxy/redirect).
+1. **API REST** `/api/v1` (mateix domini en producció; proxy de Vite en dev).
 2. **localStorage** (claus principals, agrupades):
    - Sessió: `token`, `currentStudent`, `mooc_role`.
    - Progrés: `mooc_global_progress_${id}` (mapa `${courseId}_${lessonId}`), `mooc_shared_all_progress`.

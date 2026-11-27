@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, hashKey } from '@tanstack/react-query';
+import { currentViewArea } from './viewArea';
 
 /** El client de React Query de l'app (el fa servir `main.tsx`). */
 export const queryClient = new QueryClient({
@@ -8,6 +9,10 @@ export const queryClient = new QueryClient({
       gcTime: 30 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
+      // Les àrees de professorat i d'alumne reben respostes diferents per a la mateixa petició
+      // (vegeu viewArea.ts): cada àrea té la seva còpia, perquè la vista d'alumne no mostri mai
+      // el que s'ha portat des de la de professorat, ni a l'inrevés.
+      queryKeyHashFn: (queryKey) => hashKey([currentViewArea(), ...queryKey]),
     },
   },
 });

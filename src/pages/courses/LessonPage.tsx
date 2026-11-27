@@ -261,7 +261,7 @@ export default function LessonPage() {
     const onAuthChange = () => {
       const user = readStoredStudent();
       setCurrentUser(user);
-      if (!user) navigate('/dashboards/student', { replace: true });
+      if (!user) navigate('/login', { replace: true });
     };
     window.addEventListener('auth-state-change', onAuthChange);
     return () => window.removeEventListener('auth-state-change', onAuthChange);
